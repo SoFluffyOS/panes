@@ -151,7 +151,7 @@ void main() {
 
       expect(started, 1);
       expect(ended, 1);
-      expect(totalDelta, closeTo(30, 0.01));
+      expect(totalDelta, closeTo(50, 0.01));
 
       await tester.tap(find.byType(Resizer));
       await tester.pump(const Duration(milliseconds: 50));

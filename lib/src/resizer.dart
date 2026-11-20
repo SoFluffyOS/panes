@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:panes/src/pane_theme.dart';
@@ -326,6 +327,7 @@ class _ResizerState extends State<Resizer> with SingleTickerProviderStateMixin {
           },
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
+            dragStartBehavior: DragStartBehavior.down,
             onPanDown: (details) {
               _pointerAxisPosition.value = _axisCoord(details.localPosition);
               setState(() => _isPressed = true);
