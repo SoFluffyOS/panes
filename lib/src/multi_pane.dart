@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:panes/src/pane_controller.dart';
@@ -201,7 +203,7 @@ class _MultiPaneState extends State<MultiPane> {
                   return ResizerWrapper(
                     direction: widget.direction,
                     layoutSize: currentLayoutSize,
-                    hitTestSize: resizerHitTestSize,
+                    hitTestSize: resizerVisible ? resizerHitTestSize : 0.0,
                     child: Resizer(
                       direction: widget.direction,
                       onResize: (delta) {
@@ -236,7 +238,7 @@ class _MultiPaneState extends State<MultiPane> {
           }
         }
 
-        return Flex(
+        return PaneFlex(
           direction: widget.direction,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: children,
@@ -265,9 +267,126 @@ class _MultiPaneState extends State<MultiPane> {
   }
 }
 
-/// A wrapper around a child that sizes itself to `layoutSize` in the layout axis
-/// but allows the child to layout at `hitTestSize` and properly redirects
-/// hit tests beyond the `layoutSize` bounds.
+/// A [Flex] layout that prioritizes [ResizerWrapper] children in hit-testing
+/// and paints them above adjacent panes.
+///
+/// In a standard [Row], [Column], or [Flex], a pane placed after a
+/// [ResizerWrapper] is hit-tested before the resizer and painted on top of it,
+/// which cuts off half of the resizer's expanded hit area and clips any hover
+/// effect that extends past `layoutSize`.
+///
+/// Use [PaneFlex] when building custom split views with [ResizerWrapper] and
+/// [Resizer] so thin or zero-space resizers remain easy to grab from both sides.
+class PaneFlex extends Flex {
+  /// Creates a [PaneFlex].
+  const PaneFlex({
+    super.key,
+    required super.direction,
+    super.mainAxisAlignment,
+    super.mainAxisSize,
+    super.crossAxisAlignment,
+    super.textDirection,
+    super.verticalDirection,
+    super.textBaseline,
+    super.clipBehavior,
+    super.children,
+  });
+
+  @override
+  RenderFlex createRenderObject(BuildContext context) {
+    return _RenderPaneFlex(
+      direction: direction,
+      mainAxisAlignment: mainAxisAlignment,
+      mainAxisSize: mainAxisSize,
+      crossAxisAlignment: crossAxisAlignment,
+      textDirection: getEffectiveTextDirection(context),
+      verticalDirection: verticalDirection,
+      textBaseline: textBaseline,
+      clipBehavior: clipBehavior,
+    );
+  }
+}
+
+class _RenderPaneFlex extends RenderFlex {
+  _RenderPaneFlex({
+    super.direction,
+    super.mainAxisAlignment,
+    super.mainAxisSize,
+    super.crossAxisAlignment,
+    super.textDirection,
+    super.verticalDirection,
+    super.textBaseline,
+    super.clipBehavior,
+  });
+
+  @override
+  void defaultPaint(PaintingContext context, Offset offset) {
+    // Paint panes first so resizer hover/glow overlays paint cleanly on top.
+    RenderBox? child = firstChild;
+    while (child != null) {
+      final childParentData = child.parentData! as FlexParentData;
+      if (child is! _RenderResizerWrapper) {
+        context.paintChild(child, childParentData.offset + offset);
+      }
+      child = childParentData.nextSibling;
+    }
+    child = firstChild;
+    while (child != null) {
+      final childParentData = child.parentData! as FlexParentData;
+      if (child is _RenderResizerWrapper) {
+        context.paintChild(child, childParentData.offset + offset);
+      }
+      child = childParentData.nextSibling;
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    // Hit-test resizers before panes so expanded hit areas work symmetrically
+    // on both sides of thin or zero-space dividers.
+    RenderBox? child = lastChild;
+    while (child != null) {
+      final childParentData = child.parentData! as FlexParentData;
+      if (child is _RenderResizerWrapper) {
+        final isHit = result.addWithPaintOffset(
+          offset: childParentData.offset,
+          position: position,
+          hitTest: (BoxHitTestResult result, Offset transformed) {
+            return child!.hitTest(result, position: transformed);
+          },
+        );
+        if (isHit) return true;
+      }
+      child = childParentData.previousSibling;
+    }
+
+    child = lastChild;
+    while (child != null) {
+      final childParentData = child.parentData! as FlexParentData;
+      if (child is! _RenderResizerWrapper) {
+        final isHit = result.addWithPaintOffset(
+          offset: childParentData.offset,
+          position: position,
+          hitTest: (BoxHitTestResult result, Offset transformed) {
+            return child!.hitTest(result, position: transformed);
+          },
+        );
+        if (isHit) return true;
+      }
+      child = childParentData.previousSibling;
+    }
+
+    return false;
+  }
+}
+
+/// A wrapper around a child that sizes itself to [layoutSize] in the layout
+/// axis while laying out and hit-testing its child at [hitTestSize] centered
+/// on the layout bounds.
+///
+/// Pair with [PaneFlex] (used automatically by [MultiPane]) so adjacent panes
+/// do not swallow the trailing half of the expanded hit area or paint over
+/// resizer hover visuals.
 class ResizerWrapper extends SingleChildRenderObjectWidget {
   final Axis direction;
   final double layoutSize;
@@ -291,7 +410,9 @@ class ResizerWrapper extends SingleChildRenderObjectWidget {
 
   @override
   void updateRenderObject(
-      BuildContext context, _RenderResizerWrapper renderObject) {
+    BuildContext context,
+    _RenderResizerWrapper renderObject,
+  ) {
     renderObject
       ..direction = direction
       ..layoutSize = layoutSize
@@ -329,48 +450,59 @@ class _RenderResizerWrapper extends RenderProxyBox {
   set hitTestSize(double value) {
     if (_hitTestSize == value) return;
     _hitTestSize = value;
-    // We don't necessarily need layout, but a repaint or hit test update.
+    markNeedsLayout();
   }
+
+  double get _effectiveHitTestSize =>
+      _hitTestSize <= 0 ? 0.0 : math.max(_hitTestSize, _layoutSize);
 
   @override
   void performLayout() {
+    final targetHitSize = _effectiveHitTestSize;
     if (child != null) {
       final childConstraints = direction == Axis.horizontal
-          ? constraints.copyWith(minWidth: 0, maxWidth: hitTestSize)
-          : constraints.copyWith(minHeight: 0, maxHeight: hitTestSize);
+          ? constraints.copyWith(minWidth: 0, maxWidth: targetHitSize)
+          : constraints.copyWith(minHeight: 0, maxHeight: targetHitSize);
       child!.layout(childConstraints, parentUsesSize: true);
-
-      size = direction == Axis.horizontal
-          ? Size(layoutSize, constraints.maxHeight)
-          : Size(constraints.maxWidth, layoutSize);
-    } else {
-      size = direction == Axis.horizontal
-          ? Size(layoutSize, constraints.maxHeight)
-          : Size(constraints.maxWidth, layoutSize);
     }
+
+    size = direction == Axis.horizontal
+        ? Size(layoutSize, constraints.maxHeight)
+        : Size(constraints.maxWidth, layoutSize);
   }
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    if (child != null) {
-      final dx = direction == Axis.horizontal
-          ? (layoutSize - child!.size.width) / 2
-          : 0.0;
-      final dy = direction == Axis.vertical
-          ? (layoutSize - child!.size.height) / 2
-          : 0.0;
+    if (child == null || (_hitTestSize <= 0 && _layoutSize <= 0)) return;
 
-      context.paintChild(child!, offset + Offset(dx, dy));
-    }
+    final dx = direction == Axis.horizontal
+        ? (layoutSize - child!.size.width) / 2
+        : 0.0;
+    final dy = direction == Axis.vertical
+        ? (layoutSize - child!.size.height) / 2
+        : 0.0;
+
+    context.paintChild(child!, offset + Offset(dx, dy));
   }
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    final targetHitSize = _effectiveHitTestSize;
+    if (targetHitSize <= 0) return false;
+
     final hitTestRect = direction == Axis.horizontal
         ? Rect.fromLTWH(
-            (layoutSize - hitTestSize) / 2, 0, hitTestSize, size.height)
+            (layoutSize - targetHitSize) / 2,
+            0,
+            targetHitSize,
+            size.height,
+          )
         : Rect.fromLTWH(
-            0, (layoutSize - hitTestSize) / 2, size.width, hitTestSize);
+            0,
+            (layoutSize - targetHitSize) / 2,
+            size.width,
+            targetHitSize,
+          );
 
     if (hitTestRect.contains(position)) {
       if (hitTestChildren(result, position: position) ||
@@ -392,16 +524,13 @@ class _RenderResizerWrapper extends RenderProxyBox {
           ? (layoutSize - child!.size.height) / 2
           : 0.0;
 
-      final childPosition = position - Offset(dx, dy);
-
-      final isHit = result.addWithPaintOffset(
+      return result.addWithPaintOffset(
         offset: Offset(dx, dy),
         position: position,
         hitTest: (BoxHitTestResult result, Offset transformed) {
-          return child!.hitTest(result, position: childPosition);
+          return child!.hitTest(result, position: transformed);
         },
       );
-      return isHit;
     }
     return false;
   }

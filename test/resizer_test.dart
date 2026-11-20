@@ -159,5 +159,302 @@ void main() {
 
       expect(doubleTapped, 1);
     });
+
+    test('PaneThemeData defaults resizerHitTestThickness to at least 8.0', () {
+      expect(const PaneThemeData(resizerThickness: 0.0).resizerHitTestThickness,
+          8.0);
+      expect(const PaneThemeData(resizerThickness: 1.0).resizerHitTestThickness,
+          8.0);
+      expect(const PaneThemeData(resizerThickness: 4.0).resizerHitTestThickness,
+          8.0);
+      expect(const PaneThemeData(resizerThickness: 8.0).resizerHitTestThickness,
+          12.0);
+      expect(
+        const PaneThemeData(
+          resizerThickness: 1.0,
+          resizerHitTestThickness: 14.0,
+        ).resizerHitTestThickness,
+        14.0,
+      );
+    });
+
+    testWidgets(
+      'MultiPane hits thin 0px resizer symmetrically on both leading and trailing sides',
+      (tester) async {
+        var rightPaneTaps = 0;
+        final controller = PaneController(
+          entries: [
+            PaneEntry(id: 'left', initialSize: PaneSize.pixel(200)),
+            PaneEntry(id: 'right', initialSize: PaneSize.fraction(1.0)),
+          ],
+        );
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: PaneTheme(
+              data: const PaneThemeData(
+                resizerThickness: 0.0,
+                resizerHitTestThickness: 12.0,
+              ),
+              child: SizedBox(
+                width: 500,
+                height: 300,
+                child: MultiPane(
+                  direction: Axis.horizontal,
+                  controller: controller,
+                  paneBuilder: (context, id, _) => GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: id == 'right' ? () => rightPaneTaps++ : null,
+                    child: SizedBox.expand(key: Key('pane_$id')),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // Seam is at x = 200; hit area is [194, 206].
+        // Drag starting 4px into the trailing ('right') pane (x = 204).
+        final rightSideDrag = await tester.startGesture(
+          const Offset(204, 150),
+          kind: PointerDeviceKind.mouse,
+        );
+        await rightSideDrag.moveBy(const Offset(20, 0));
+        await tester.pump();
+        await rightSideDrag.moveBy(const Offset(30, 0));
+        await rightSideDrag.up();
+        await tester.pump();
+
+        expect(controller.getPixelSize('left'), greaterThan(200));
+
+        // Reset and drag starting 4px into the leading ('left') pane (x = 196).
+        controller.resetSize('left');
+        await tester.pumpAndSettle();
+        expect(controller.getPixelSize('left'), isNull);
+
+        final leftSideDrag = await tester.startGesture(
+          const Offset(196, 150),
+          kind: PointerDeviceKind.mouse,
+        );
+        await leftSideDrag.moveBy(const Offset(20, 0));
+        await tester.pump();
+        await leftSideDrag.moveBy(const Offset(30, 0));
+        await leftSideDrag.up();
+        await tester.pump();
+
+        expect(controller.getPixelSize('left'), greaterThan(200));
+
+        // Tapping outside the hit zone still reaches the trailing pane.
+        await tester.tapAt(const Offset(280, 150));
+        await tester.pumpAndSettle();
+        expect(rightPaneTaps, 1);
+      },
+    );
+
+    testWidgets(
+      'MultiPane hits thin 1px vertical resizer symmetrically above and below seam',
+      (tester) async {
+        final controller = PaneController(
+          entries: [
+            PaneEntry(id: 'top', initialSize: PaneSize.pixel(150)),
+            PaneEntry(id: 'bottom', initialSize: PaneSize.fraction(1.0)),
+          ],
+        );
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: PaneTheme(
+              data: const PaneThemeData(
+                resizerThickness: 1.0,
+                resizerHitTestThickness: 12.0,
+              ),
+              child: SizedBox(
+                width: 400,
+                height: 400,
+                child: MultiPane(
+                  direction: Axis.vertical,
+                  controller: controller,
+                  paneBuilder: (context, id, _) =>
+                      SizedBox.expand(key: Key('pane_$id')),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // Seam is at y = [150, 151], centered at 150.5; hit area is [144.5, 156.5].
+        // Grab 4px below the seam (inside the 'bottom' pane).
+        final bottomSideDrag = await tester.startGesture(
+          const Offset(200, 154),
+          kind: PointerDeviceKind.mouse,
+        );
+        await bottomSideDrag.moveBy(const Offset(0, 20));
+        await tester.pump();
+        await bottomSideDrag.moveBy(const Offset(0, 25));
+        await bottomSideDrag.up();
+        await tester.pump();
+
+        expect(controller.getPixelSize('top'), greaterThan(150));
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'hidden non-autoHide resizer does not intercept taps on adjacent pane',
+      (tester) async {
+        var mainTaps = 0;
+        final controller = PaneController(
+          entries: [
+            PaneEntry(
+              id: 'left',
+              initialSize: PaneSize.pixel(200),
+              visible: false,
+            ),
+            PaneEntry(id: 'main', initialSize: PaneSize.fraction(1.0)),
+          ],
+        );
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: PaneTheme(
+              data: const PaneThemeData(
+                resizerThickness: 4.0,
+                resizerHitTestThickness: 16.0,
+              ),
+              child: SizedBox(
+                width: 400,
+                height: 300,
+                child: MultiPane(
+                  direction: Axis.horizontal,
+                  controller: controller,
+                  paneBuilder: (context, id, _) => GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: id == 'main' ? () => mainTaps++ : null,
+                    child: SizedBox.expand(key: Key('pane_$id')),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // Tap right near the left edge where the hidden resizer sits.
+        await tester.tapAt(const Offset(2, 150));
+        await tester.pump();
+        expect(mainTaps, 1);
+      },
+    );
+
+    testWidgets(
+      'resizerHoverThickness expands visual bar on hover without shifting layout',
+      (tester) async {
+        const hoverColor = Color(0xFF445566);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: PaneTheme(
+              data: const PaneThemeData(
+                resizerColor: Color(0xFF112233),
+                resizerHoverColor: hoverColor,
+                resizerThickness: 1.0,
+                resizerHoverThickness: 4.0,
+                resizerHitTestThickness: 12.0,
+              ),
+              child: SizedBox(
+                width: 200,
+                height: 200,
+                child: PaneFlex(
+                  direction: Axis.horizontal,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Expanded(child: SizedBox.expand()),
+                    ResizerWrapper(
+                      direction: Axis.horizontal,
+                      layoutSize: 1.0,
+                      hitTestSize: 12.0,
+                      child: Resizer(
+                        direction: Axis.horizontal,
+                        onResize: (_) {},
+                      ),
+                    ),
+                    const Expanded(child: SizedBox.expand()),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.getRect(find.byType(ResizerWrapper)).width, 1.0);
+
+        final hover = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await hover.addPointer(location: Offset.zero);
+        addTearDown(hover.removePointer);
+        await hover.moveTo(tester.getCenter(find.byType(ResizerWrapper)));
+        await tester.pump();
+
+        // Layout width remains 1.0, while the visual hover line expands to 4.0.
+        expect(tester.getRect(find.byType(ResizerWrapper)).width, 1.0);
+        final expandedLine = find.descendant(
+          of: find.byType(Resizer),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Container &&
+                widget.color == hoverColor &&
+                widget.constraints?.maxWidth == 4.0,
+          ),
+        );
+        expect(expandedLine, findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'ResizerWrapper updates child layout when hitTestSize changes dynamically',
+      (tester) async {
+        double hitSize = 8.0;
+        late StateSetter setOuterState;
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                setOuterState = setState;
+                return SizedBox(
+                  width: 200,
+                  height: 200,
+                  child: Center(
+                    child: ResizerWrapper(
+                      direction: Axis.horizontal,
+                      layoutSize: 1.0,
+                      hitTestSize: hitSize,
+                      child: Resizer(
+                        direction: Axis.horizontal,
+                        hitTestThickness: hitSize,
+                        onResize: (_) {},
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+
+        expect(tester.getRect(find.byType(Resizer)).width, 8.0);
+
+        setOuterState(() => hitSize = 18.0);
+        await tester.pump();
+
+        expect(tester.getRect(find.byType(Resizer)).width, 18.0);
+      },
+    );
   });
 }

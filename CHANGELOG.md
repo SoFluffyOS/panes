@@ -1,5 +1,6 @@
 ## Unreleased
 
+- 🎯 **Better Thin-Resizer Hit-Testing**: Added `PaneFlex` (used automatically by `MultiPane`) so `ResizerWrapper` hit-tests before and paints above adjacent panes, fixing asymmetric hit-testing on the trailing side of thin or zero-space dividers. Default `resizerHitTestThickness` is now at least `8.0` px, hidden non-`autoHide` resizers no longer intercept hits, and `PaneThemeData.resizerHoverThickness` lets thin resizers expand visually on hover without shifting layout.
 - ✨ **Export `Resizer`**: `Resizer` is now exported from `package:panes/panes.dart` alongside `ResizerWrapper` and `PaneTheme` for custom split layouts. `thickness` and `hitTestThickness` are optional overrides that fall back to `PaneTheme`.
 
 ## 1.5.0

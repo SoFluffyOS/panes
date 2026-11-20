@@ -19,9 +19,15 @@ class PaneThemeData extends ThemeExtension<PaneThemeData> {
   /// The visual thickness of the resizer.
   final double resizerThickness;
 
+  /// Optional visual thickness of the resizer when hovered, dragged, or focused.
+  ///
+  /// When null, the visual thickness remains [resizerThickness].
+  final double? resizerHoverThickness;
+
   /// The thickness used for hit-testing (drag area).
   ///
-  /// Usually larger than [resizerThickness] to make it easier to grab.
+  /// Defaults to at least `8.0` (or `resizerThickness + 4.0`, whichever is
+  /// larger) so even thin or zero-space resizers remain easy to grab.
   final double resizerHitTestThickness;
 
   /// The background color for the tab header area.
@@ -45,14 +51,15 @@ class PaneThemeData extends ThemeExtension<PaneThemeData> {
     this.resizerHoverColor,
     this.resizerFocusedColor,
     this.resizerThickness = 4.0,
+    this.resizerHoverThickness,
     double? resizerHitTestThickness,
     this.tabHeaderColor,
     this.tabBackground,
     this.tabSelectedBackground,
     this.tabLabelColor,
     this.tabSelectedLabelColor,
-  }) : resizerHitTestThickness =
-            resizerHitTestThickness ?? resizerThickness + 4.0;
+  }) : resizerHitTestThickness = resizerHitTestThickness ??
+            (resizerThickness + 4.0 > 8.0 ? resizerThickness + 4.0 : 8.0);
 
   @override
   PaneThemeData copyWith({
@@ -60,6 +67,7 @@ class PaneThemeData extends ThemeExtension<PaneThemeData> {
     Color? resizerHoverColor,
     Color? resizerFocusedColor,
     double? resizerThickness,
+    double? resizerHoverThickness,
     double? resizerHitTestThickness,
     Color? tabHeaderColor,
     Color? tabBackground,
@@ -72,6 +80,8 @@ class PaneThemeData extends ThemeExtension<PaneThemeData> {
       resizerHoverColor: resizerHoverColor ?? this.resizerHoverColor,
       resizerFocusedColor: resizerFocusedColor ?? this.resizerFocusedColor,
       resizerThickness: resizerThickness ?? this.resizerThickness,
+      resizerHoverThickness:
+          resizerHoverThickness ?? this.resizerHoverThickness,
       resizerHitTestThickness:
           resizerHitTestThickness ?? this.resizerHitTestThickness,
       tabHeaderColor: tabHeaderColor ?? this.tabHeaderColor,
@@ -102,6 +112,11 @@ class PaneThemeData extends ThemeExtension<PaneThemeData> {
       resizerThickness:
           lerpDouble(resizerThickness, other.resizerThickness, t) ??
               resizerThickness,
+      resizerHoverThickness: lerpDouble(
+        resizerHoverThickness,
+        other.resizerHoverThickness,
+        t,
+      ),
       resizerHitTestThickness: lerpDouble(
             resizerHitTestThickness,
             other.resizerHitTestThickness,
@@ -132,6 +147,7 @@ class PaneThemeData extends ThemeExtension<PaneThemeData> {
         other.resizerHoverColor == resizerHoverColor &&
         other.resizerFocusedColor == resizerFocusedColor &&
         other.resizerThickness == resizerThickness &&
+        other.resizerHoverThickness == resizerHoverThickness &&
         other.resizerHitTestThickness == resizerHitTestThickness &&
         other.tabHeaderColor == tabHeaderColor &&
         other.tabBackground == tabBackground &&
@@ -146,6 +162,7 @@ class PaneThemeData extends ThemeExtension<PaneThemeData> {
         resizerHoverColor,
         resizerFocusedColor,
         resizerThickness,
+        resizerHoverThickness,
         resizerHitTestThickness,
         tabHeaderColor,
         tabBackground,

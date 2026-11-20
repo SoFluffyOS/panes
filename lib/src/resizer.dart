@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:panes/src/pane_theme.dart';
@@ -27,6 +29,13 @@ class Resizer extends StatefulWidget {
   /// Defaults to [PaneThemeData.resizerThickness] from the ambient [PaneTheme].
   final double? thickness;
 
+  /// Optional override for the visual thickness when hovered, dragged, or
+  /// focused.
+  ///
+  /// Defaults to [PaneThemeData.resizerHoverThickness] from the ambient
+  /// [PaneTheme], falling back to [thickness].
+  final double? hoverThickness;
+
   /// Optional override for the hit-test thickness of the resizer.
   ///
   /// Defaults to [PaneThemeData.resizerHitTestThickness] from the ambient
@@ -43,6 +52,7 @@ class Resizer extends StatefulWidget {
     this.onDoubleTap,
     this.color,
     this.thickness,
+    this.hoverThickness,
     this.hitTestThickness,
   });
 
@@ -92,6 +102,12 @@ class _ResizerState extends State<Resizer> {
   Widget build(BuildContext context) {
     final theme = PaneTheme.of(context);
     final effectiveThickness = widget.thickness ?? theme.resizerThickness;
+    final isActive = _isDragging || _isHovering || _isFocused;
+    final visualThickness = isActive
+        ? (widget.hoverThickness ??
+            theme.resizerHoverThickness ??
+            effectiveThickness)
+        : effectiveThickness;
 
     // Base color from widget or theme
     final baseColor = widget.color ?? theme.resizerColor ?? Colors.grey[600]!;
@@ -103,8 +119,10 @@ class _ResizerState extends State<Resizer> {
         ? hoverColor
         : (_isFocused ? focusedColor : baseColor);
 
-    final effectiveHitTestThickness =
-        widget.hitTestThickness ?? theme.resizerHitTestThickness;
+    final effectiveHitTestThickness = math.max(
+      widget.hitTestThickness ?? theme.resizerHitTestThickness,
+      math.max(effectiveThickness, visualThickness),
+    );
 
     // Inner line should also be transparent if base color is transparent
     final innerLineColor = baseColor == Colors.transparent
@@ -187,10 +205,10 @@ class _ResizerState extends State<Resizer> {
                 child: Container(
                   // Visual Line
                   width: widget.direction == Axis.horizontal
-                      ? effectiveThickness
+                      ? visualThickness
                       : double.infinity,
                   height: widget.direction == Axis.vertical
-                      ? effectiveThickness
+                      ? visualThickness
                       : double.infinity,
                   color: effectiveColor,
                   child: Center(
