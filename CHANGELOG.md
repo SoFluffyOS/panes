@@ -1,3 +1,7 @@
+## Unreleased
+
+- ✨ **Export `Resizer`**: `Resizer` is now exported from `package:panes/panes.dart` alongside `ResizerWrapper` and `PaneTheme` for custom split layouts. `thickness` and `hitTestThickness` are optional overrides that fall back to `PaneTheme`.
+
 ## 1.5.0
 
 - ♿ **Reduce Motion**: Panes change size at once, without animating, when `MediaQuery.disableAnimations` is set, as it is when the platform asks to reduce motion.

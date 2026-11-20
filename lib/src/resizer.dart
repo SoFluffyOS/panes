@@ -22,8 +22,16 @@ class Resizer extends StatefulWidget {
   /// Optional override color for the resizer.
   final Color? color;
 
-  /// The visual thickness of the resizer line.
-  final double thickness;
+  /// Optional override for the visual thickness of the resizer line.
+  ///
+  /// Defaults to [PaneThemeData.resizerThickness] from the ambient [PaneTheme].
+  final double? thickness;
+
+  /// Optional override for the hit-test thickness of the resizer.
+  ///
+  /// Defaults to [PaneThemeData.resizerHitTestThickness] from the ambient
+  /// [PaneTheme].
+  final double? hitTestThickness;
 
   /// Creates a [Resizer].
   const Resizer({
@@ -34,7 +42,8 @@ class Resizer extends StatefulWidget {
     this.onResizeEnd,
     this.onDoubleTap,
     this.color,
-    this.thickness = 4.0,
+    this.thickness,
+    this.hitTestThickness,
   });
 
   @override
@@ -82,9 +91,7 @@ class _ResizerState extends State<Resizer> {
   @override
   Widget build(BuildContext context) {
     final theme = PaneTheme.of(context);
-    final effectiveThickness = widget.thickness == 4.0
-        ? theme.resizerThickness // Use theme if default
-        : widget.thickness;
+    final effectiveThickness = widget.thickness ?? theme.resizerThickness;
 
     // Base color from widget or theme
     final baseColor = widget.color ?? theme.resizerColor ?? Colors.grey[600]!;
@@ -96,7 +103,8 @@ class _ResizerState extends State<Resizer> {
         ? hoverColor
         : (_isFocused ? focusedColor : baseColor);
 
-    final effectiveHitTestThickness = theme.resizerHitTestThickness;
+    final effectiveHitTestThickness =
+        widget.hitTestThickness ?? theme.resizerHitTestThickness;
 
     // Inner line should also be transparent if base color is transparent
     final innerLineColor = baseColor == Colors.transparent
