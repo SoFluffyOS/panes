@@ -1,5 +1,6 @@
 ## Unreleased
 
+- ✨ **Opt-in Glow Resizer Hover Effect (`ResizerHoverEffect.glow`)**: The resizer lights up along its whole length, brightest at the pointer and fading to nothing at both ends: faint on hover, full from the moment it's pressed. Turn it on with `PaneThemeData.resizerHoverEffect` or per `Resizer`; defaults to `ResizerHoverEffect.solid` and respects `MediaQueryData.disableAnimations`.
 - 🎯 **Better Thin-Resizer Hit-Testing**: Added `PaneFlex` (used automatically by `MultiPane`) so `ResizerWrapper` hit-tests before and paints above adjacent panes, fixing asymmetric hit-testing on the trailing side of thin or zero-space dividers. Default `resizerHitTestThickness` is now at least `8.0` px, hidden non-`autoHide` resizers no longer intercept hits, and `PaneThemeData.resizerHoverThickness` lets thin resizers expand visually on hover without shifting layout.
 - ✨ **Export `Resizer`**: `Resizer` is now exported from `package:panes/panes.dart` alongside `ResizerWrapper` and `PaneTheme` for custom split layouts. `thickness` and `hitTestThickness` are optional overrides that fall back to `PaneTheme`.
 

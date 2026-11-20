@@ -73,6 +73,8 @@ class _ZeroSpaceResizerDemoState extends State<ZeroSpaceResizerDemo> {
         resizerThickness: 0.0,
         resizerHitTestThickness: 16.0,
         resizerColor: Colors.transparent,
+        resizerHoverColor: Color(0xFF6C6CFF),
+        resizerHoverEffect: ResizerHoverEffect.glow,
       ),
       child: Scaffold(
         backgroundColor: const Color(0xFF141414),

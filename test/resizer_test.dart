@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panes/panes.dart';
@@ -454,6 +455,262 @@ void main() {
         await tester.pump();
 
         expect(tester.getRect(find.byType(Resizer)).width, 18.0);
+      },
+    );
+
+    test('PaneThemeData glow properties support copyWith, lerp, and equality',
+        () {
+      const a = PaneThemeData(
+        resizerHoverEffect: ResizerHoverEffect.solid,
+        resizerHoverThickness: 2.0,
+      );
+      const b = PaneThemeData(
+        resizerHoverEffect: ResizerHoverEffect.glow,
+        resizerHoverThickness: 6.0,
+      );
+
+      expect(a, isNot(equals(b)));
+      expect(
+        a.copyWith(
+          resizerHoverEffect: ResizerHoverEffect.glow,
+          resizerHoverThickness: 6.0,
+        ),
+        equals(b),
+      );
+
+      final mid = a.lerp(b, 0.5);
+      expect(mid.resizerHoverEffect, ResizerHoverEffect.glow);
+      expect(mid.resizerHoverThickness, 4.0);
+    });
+
+    testWidgets(
+      'ResizerHoverEffect.solid is default and glow is opt-in via PaneTheme',
+      (tester) async {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: PaneTheme(
+              data: const PaneThemeData(),
+              child: SizedBox(
+                width: 200,
+                height: 300,
+                child: Center(
+                  child: Resizer(
+                    direction: Axis.horizontal,
+                    onResize: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(
+          find.descendant(
+            of: find.byType(Resizer),
+            matching: find.byType(CustomPaint),
+          ),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'ResizerHoverEffect.glow tracks pointer on hover and drag in both axes',
+      (tester) async {
+        for (final direction in [Axis.horizontal, Axis.vertical]) {
+          final deltas = <double>[];
+
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: PaneTheme(
+                data: const PaneThemeData(
+                  resizerColor: Color(0x00000000),
+                  resizerHoverColor: Color(0xFF6C6CFF),
+                  resizerThickness: 0.0,
+                  resizerHitTestThickness: 12.0,
+                  resizerHoverEffect: ResizerHoverEffect.glow,
+                ),
+                child: SizedBox(
+                  width: 300,
+                  height: 300,
+                  child: Center(
+                    child: Resizer(
+                      direction: direction,
+                      onResize: deltas.add,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          expect(
+            find.descendant(
+              of: find.byType(Resizer),
+              matching: find.byType(CustomPaint),
+            ),
+            findsOneWidget,
+          );
+
+          final rect = tester.getRect(find.byType(Resizer));
+          final mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await mouse.addPointer(location: Offset.zero);
+
+          // Hover enter, move along the divider axis, then exit.
+          await mouse.moveTo(rect.center);
+          await tester.pumpAndSettle();
+
+          final alongOffset = direction == Axis.horizontal
+              ? Offset(rect.center.dx, rect.top + 40)
+              : Offset(rect.left + 40, rect.center.dy);
+          await mouse.moveTo(alongOffset);
+          await tester.pump();
+
+          await mouse.moveTo(Offset.zero);
+          await tester.pumpAndSettle();
+          await mouse.removePointer();
+
+          // Dragging still reports resize deltas cleanly with glow enabled.
+          final drag = await tester.startGesture(
+            rect.center,
+            kind: PointerDeviceKind.mouse,
+          );
+          final step = direction == Axis.horizontal
+              ? const Offset(20, 0)
+              : const Offset(0, 20);
+          await drag.moveBy(step);
+          await tester.pump();
+          await drag.moveBy(step);
+          await drag.up();
+          await drag.removePointer();
+          await tester.pumpAndSettle();
+
+          expect(deltas.fold<double>(0, (a, b) => a + b), greaterThan(0));
+        }
+      },
+    );
+
+    testWidgets(
+      'ResizerHoverEffect.glow snaps immediately when disableAnimations is true',
+      (tester) async {
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: PaneTheme(
+                data: const PaneThemeData(
+                  resizerColor: Color(0x00000000),
+                  resizerHoverColor: Color(0xFF6C6CFF),
+                  resizerHoverEffect: ResizerHoverEffect.glow,
+                ),
+                child: SizedBox(
+                  width: 200,
+                  height: 200,
+                  child: Center(
+                    child: Resizer(
+                      direction: Axis.horizontal,
+                      onResize: (_) {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+
+        await mouse.moveTo(tester.getCenter(find.byType(Resizer)));
+        // Single pump settles immediately with no ongoing ticker frames.
+        await tester.pump();
+        expect(tester.binding.hasScheduledFrame, isFalse);
+
+        await mouse.moveTo(Offset.zero);
+        await tester.pump();
+        expect(tester.binding.hasScheduledFrame, isFalse);
+      },
+    );
+
+    testWidgets(
+      'glow is faint on hover and full from the moment the pointer presses',
+      (tester) async {
+        const accent = Color(0xFF0870E4);
+        final boundaryKey = GlobalKey();
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: RepaintBoundary(
+              key: boundaryKey,
+              child: PaneTheme(
+                data: const PaneThemeData(
+                  resizerColor: Color(0x00000000),
+                  resizerHoverColor: accent,
+                  resizerThickness: 4.0,
+                  resizerHitTestThickness: 8.0,
+                  resizerHoverEffect: ResizerHoverEffect.glow,
+                ),
+                child: SizedBox(
+                  width: 100,
+                  height: 200,
+                  child: Center(
+                    child: Resizer(
+                      direction: Axis.horizontal,
+                      onResize: (_) {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        Future<double> alphaAtCenter() async {
+          final boundary = boundaryKey.currentContext?.findRenderObject();
+          if (boundary is! RenderRepaintBoundary) {
+            return -1;
+          }
+          final image = await tester.runAsync(() => boundary.toImage());
+          final bytes = await tester.runAsync(
+            () async => image?.toByteData(format: ImageByteFormat.rawRgba),
+          );
+          if (image == null || bytes == null) {
+            return -1;
+          }
+
+          final center = tester.getCenter(find.byType(Resizer));
+          final offset =
+              (center.dy.round() * image.width + center.dx.round()) * 4;
+          return bytes.getUint8(offset + 3) / 255;
+        }
+
+        final center = tester.getCenter(find.byType(Resizer));
+        final mouse = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+        );
+        await mouse.addPointer(location: Offset.zero);
+        await mouse.moveTo(center);
+        await tester.pumpAndSettle();
+
+        expect(await alphaAtCenter(), closeTo(0.3, 0.05));
+
+        await mouse.down(center);
+        await tester.pumpAndSettle();
+
+        expect(await alphaAtCenter(), closeTo(1.0, 0.05));
+
+        await mouse.up();
+        await tester.pumpAndSettle();
+
+        expect(await alphaAtCenter(), closeTo(0.3, 0.05));
+        await mouse.removePointer();
       },
     );
   });

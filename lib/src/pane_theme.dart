@@ -2,6 +2,18 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+/// The visual effect rendered when a [Resizer] is hovered, dragged, or focused.
+enum ResizerHoverEffect {
+  /// Uniformly fills the resizer with [PaneThemeData.resizerHoverColor].
+  ///
+  /// This is the default behavior.
+  solid,
+
+  /// Renders a tapered glowing light beam that follows the pointer along the
+  /// resizer axis and narrows to sharp points at both ends.
+  glow,
+}
+
 /// Defines the visual properties for panes, resizers, and tabs in the hierarchy.
 ///
 /// Can be used as a [ThemeExtension] with [ThemeData.extensions] or with the
@@ -30,6 +42,12 @@ class PaneThemeData extends ThemeExtension<PaneThemeData> {
   /// larger) so even thin or zero-space resizers remain easy to grab.
   final double resizerHitTestThickness;
 
+  /// The hover effect style used by [Resizer].
+  ///
+  /// Defaults to [ResizerHoverEffect.solid]. Set to [ResizerHoverEffect.glow]
+  /// to opt into the tapered pointer-tracking glow effect.
+  final ResizerHoverEffect resizerHoverEffect;
+
   /// The background color for the tab header area.
   final Color? tabHeaderColor;
 
@@ -53,6 +71,7 @@ class PaneThemeData extends ThemeExtension<PaneThemeData> {
     this.resizerThickness = 4.0,
     this.resizerHoverThickness,
     double? resizerHitTestThickness,
+    this.resizerHoverEffect = ResizerHoverEffect.solid,
     this.tabHeaderColor,
     this.tabBackground,
     this.tabSelectedBackground,
@@ -69,6 +88,7 @@ class PaneThemeData extends ThemeExtension<PaneThemeData> {
     double? resizerThickness,
     double? resizerHoverThickness,
     double? resizerHitTestThickness,
+    ResizerHoverEffect? resizerHoverEffect,
     Color? tabHeaderColor,
     Color? tabBackground,
     Color? tabSelectedBackground,
@@ -84,6 +104,7 @@ class PaneThemeData extends ThemeExtension<PaneThemeData> {
           resizerHoverThickness ?? this.resizerHoverThickness,
       resizerHitTestThickness:
           resizerHitTestThickness ?? this.resizerHitTestThickness,
+      resizerHoverEffect: resizerHoverEffect ?? this.resizerHoverEffect,
       tabHeaderColor: tabHeaderColor ?? this.tabHeaderColor,
       tabBackground: tabBackground ?? this.tabBackground,
       tabSelectedBackground:
@@ -123,6 +144,8 @@ class PaneThemeData extends ThemeExtension<PaneThemeData> {
             t,
           ) ??
           resizerHitTestThickness,
+      resizerHoverEffect:
+          t < 0.5 ? resizerHoverEffect : other.resizerHoverEffect,
       tabHeaderColor: Color.lerp(tabHeaderColor, other.tabHeaderColor, t),
       tabBackground: Color.lerp(tabBackground, other.tabBackground, t),
       tabSelectedBackground: Color.lerp(
@@ -149,6 +172,7 @@ class PaneThemeData extends ThemeExtension<PaneThemeData> {
         other.resizerThickness == resizerThickness &&
         other.resizerHoverThickness == resizerHoverThickness &&
         other.resizerHitTestThickness == resizerHitTestThickness &&
+        other.resizerHoverEffect == resizerHoverEffect &&
         other.tabHeaderColor == tabHeaderColor &&
         other.tabBackground == tabBackground &&
         other.tabSelectedBackground == tabSelectedBackground &&
@@ -164,6 +188,7 @@ class PaneThemeData extends ThemeExtension<PaneThemeData> {
         resizerThickness,
         resizerHoverThickness,
         resizerHitTestThickness,
+        resizerHoverEffect,
         tabHeaderColor,
         tabBackground,
         tabSelectedBackground,
