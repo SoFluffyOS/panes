@@ -284,17 +284,22 @@ MaterialApp(
 )
 ```
 
-Alternatively, wrap your layout with `PaneTheme` for localized theming:
+Alternatively, wrap your layout with `PaneTheme` for localized theming. You can also opt into the pointer-tracking glow hover effect with `ResizerHoverEffect.glow`:
 
 ```dart
 PaneTheme(
   data: const PaneThemeData(
     resizerColor: Color(0xFF252526),
     resizerHoverColor: Color(0xFF007ACC),
+    resizerThickness: 1.0,
+    resizerHitTestThickness: 10.0,
+    resizerHoverEffect: ResizerHoverEffect.glow,
   ),
   child: IdeLayout(...),
 )
 ```
+
+For custom split layouts outside `MultiPane`, `PaneFlex`, `ResizerWrapper`, and `Resizer` are exported directly so resizers inherit `PaneTheme`, hit-test before adjacent panes, and paint on top.
 
 ## Additional information
 
