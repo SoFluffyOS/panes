@@ -27,7 +27,7 @@ Add `panes` to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  panes: ^1.0.0
+  panes: ^1.6.0
 ```
 
 Or run:
@@ -67,13 +67,40 @@ final controller = PaneController(
 MultiPane(
   direction: Axis.horizontal,
   controller: controller,
-  paneBuilder: (context, id) => switch (id) {
+  paneBuilder: (context, id, animationProgress) => switch (id) {
     'sidebar' => Sidebar(),
     'content' => Content(),
     _ => const SizedBox(),
   },
 )
 ```
+
+### Animating Pane Content
+
+Every builder receives an `animationProgress` value from `0.0` to `1.0`. It tracks how far a pane has opened while it is shown or hidden:
+
+- `1.0` when the pane is fully open, `0.0` when it is fully collapsed.
+- Pixel-sized panes animate between the two on `show`, `hide`, and `toggle`.
+- Fraction-sized panes and maximized panes always get `1.0`.
+- With reduce motion on (`MediaQueryData.disableAnimations`), it jumps straight to the end value.
+
+Use it to fade or slide the content along with the pane, or ignore it with `_`:
+
+```dart
+MultiPane(
+  direction: Axis.horizontal,
+  controller: controller,
+  paneBuilder: (context, id, animationProgress) => Opacity(
+    opacity: animationProgress.clamp(0.0, 1.0),
+    child: switch (id) {
+      'sidebar' => Sidebar(),
+      _ => Content(),
+    },
+  ),
+)
+```
+
+The pane keeps its full size while it animates and is clipped by the opening edge, so the content never reflows mid-animation. Tune the motion with `animationDuration` and `animationCurve` on `MultiPane`.
 
 ### Dynamic Pane Management
 
@@ -129,6 +156,9 @@ class _MyIdeState extends State<MyIde> {
       leftSize: PaneSize.pixel(250),
       rightSize: PaneSize.pixel(250),
       bottomSize: PaneSize.pixel(150),
+      // Right and bottom panels are hidden by default
+      rightVisible: true,
+      bottomVisible: true,
     );
   }
 
@@ -138,22 +168,22 @@ class _MyIdeState extends State<MyIde> {
       body: IdeLayout(
         controller: _controller,
         // Left Sidebar (e.g., File Explorer)
-        leftPanelBuilder: (context) => Container(
+        leftPanelBuilder: (context, animationProgress) => Container(
           color: Colors.grey[200],
           child: const Center(child: Text('Explorer')),
         ),
         // Center Area (e.g., Code Editor)
-        centerBuilder: (context) => Container(
+        centerBuilder: (context, animationProgress) => Container(
           color: Colors.white,
           child: const Center(child: Text('Editor')),
         ),
         // Right Sidebar (e.g., Outline)
-        rightPanelBuilder: (context) => Container(
+        rightPanelBuilder: (context, animationProgress) => Container(
           color: Colors.grey[200],
           child: const Center(child: Text('Outline')),
         ),
         // Bottom Panel (e.g., Terminal)
-        bottomPanelBuilder: (context) => Container(
+        bottomPanelBuilder: (context, animationProgress) => Container(
           color: Colors.black,
           child: const Center(
             child: Text('Terminal', style: TextStyle(color: Colors.white)),
@@ -164,6 +194,8 @@ class _MyIdeState extends State<MyIde> {
   }
 }
 ```
+
+Toggle panels from anywhere with `_controller.toggleLeft()`, `toggleRight()`, and `toggleBottom()`. Like `MultiPane`, each `IdeLayout` builder gets an `animationProgress` value (see [Animating Pane Content](#animating-pane-content)).
 
 ### Bottom Panel Layout
 
